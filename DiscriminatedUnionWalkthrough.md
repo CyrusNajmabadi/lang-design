@@ -107,23 +107,18 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 
 ## Built on type unions
 
-The existing building blocks:
-
-```csharp
-union Result(Result.Success, Result.Failure)
-{
-    public sealed record class Success(string Value);
-    public sealed record class Failure(int Code);
-}
-```
-
-The case-declaration form:
-
 ```csharp
 union Result
 {
     case Success(string Value);
     case Failure(int Code);
+}
+
+// translates to exactly:
+union Result(Result.Success, Result.Failure)
+{
+    public sealed record Success(string Value);
+    public sealed record Failure(int Code);
 }
 ```
 
@@ -177,7 +172,7 @@ union Result
 `Success` is a nested declaration inside `Result`:
 
 ```csharp
-public sealed record class Success(string Value);
+public sealed record Success(string Value);
 ```
 
 ```csharp
@@ -571,7 +566,7 @@ public readonly partial union Expr
 }
 ```
 
-- `case` declares a sealed `record class`.
+- `case` declares a sealed `record`.
 - `case struct` declares a `record struct`.
 - Small struct cases can coexist with larger or recursive class cases.
   - Class cases retain references rather than inlining their fields.
@@ -622,7 +617,7 @@ public partial union Expr
 public partial union Expr
 {
     public readonly partial record struct Number(int Value);
-    public sealed partial record class Add(Expr Left, Expr Right);
+    public sealed partial record Add(Expr Left, Expr Right);
 }
 ```
 
