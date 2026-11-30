@@ -67,35 +67,15 @@ int valueOrZero = result.GetValueOrDefault(0);
 
 
 
-## Distinct cases, even when payload types overlap
+## Why DUs?
 
-```csharp
-union Content(string, object);
-
-Content text = new("hello");
-Content other = new((object)"hello");
-
-bool textIsString = text is string;   // true
-bool otherIsString = other is string; // true
-```
-
-```csharp
-union Content
-{
-    case Text(string Value);
-    case Other(object Value);
-}
-
-Content text = .Text("hello");
-Content other = .Other("hello");
-
-bool textIsText = text is Content.Text;   // true
-bool otherIsText = other is Content.Text; // false
-```
-
-- Type unions accept existing types, which can overlap.
-- Distinct case records preserve the chosen alternative.
-- The same payload can have different meanings in different cases.
+- Model states and alternatives directly, with the data each one needs.
+- Avoid invalid combinations of flags and nullable fields.
+- Pattern matching makes behavior explicit; exhaustiveness helps catch missing cases.
+- An established functional pattern, increasingly common in mainstream languages.
+- My experience: DUs are excellent for modeling systems.
+  - LLMs seem to write especially clear, cohesive code for state machines and transitions built around DUs.
+  - Possible virtuous circle: familiar training examples produce good generated code, encouraging more use.
 
 
 
