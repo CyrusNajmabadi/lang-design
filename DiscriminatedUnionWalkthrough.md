@@ -209,7 +209,7 @@ Result.Success updated = success with { Value = "Updated" };
   - Keep each case's data and behavior together with little boilerplate.
   - Later: should the enclosing union have the same data/value behavior?
 
-- Future bodies and interfaces can extend the same model.
+- Future: bodies and interfaces can extend the same model.
   - Nominal records with declared properties, as well as positional records.
 
 
@@ -223,6 +223,25 @@ Result.Success updated = success with { Value = "Updated" };
 
 
 
+### What does `object` see? The union wrapper. No change from type unions.
+
+```csharp
+Option<int> option = .Some(42);
+bool typedMatch = option is Option<int>.Some; // true
+
+object boxed = option;
+bool objectMatch = boxed is Option<int>.Some; // false
+```
+
+- The enclosing union remains a struct wrapper.
+
+- Case records convert into it; they do not inherit from it.
+
+- Object-based libraries see the wrapper.
+  - `OfType<Case>` does not automatically extract cases.
+  - Runtime inspection can use the existing `IUnion` contract.
+
+- This is a tradeoff of building on the union model.
 
 
 
@@ -236,7 +255,19 @@ Result.Success updated = success with { Value = "Updated" };
 
 
 
-## Why give cases types? Because the absence would be very painful
+
+
+
+
+
+
+
+
+
+
+
+
+## Why give cases types? Their absence is painful
 
 ```csharp
 union Payment
@@ -260,7 +291,20 @@ string HandleBankTransfer(Payment.BankTransfer transfer) { ... }
 string HandleCash(Payment.Cash cash) { ... }
 ```
 
-- The baseline places case records inside the union.
+
+
+
+
+
+
+
+
+
+
+
+### Where do we place the types?
+
+- Currently, the design places `case` records as nested types inside the union.
 
 - Question: nested types or sibling types in the containing scope?
   - Nesting affects generic identity: `Option<int>.None` and `Option<string>.None` are different types.
@@ -311,7 +355,7 @@ int value = option switch
 - Construct with `.Some(value)`; match with `.Some(var value)`.
   - Builds on target-typed static member access.
 
-- Swift uses leading-dot case syntax extensively.
+- Swift uses leading-dot case syntax extensively. Positive reception from their ecosystem.
 
 - `.Some(value)` names a type and invokes its constructor without `new`.
   - Invocable types could apply to:
@@ -366,6 +410,8 @@ Option<int>[] options = new Option<int>[10];
 bool isNone = option is Option<int>.None; // true
 bool firstIsNone = options[0] is Option<int>.None; // true
 
+
+
 // The default case need not be an empty record:
 union Measurement
 {
@@ -375,6 +421,8 @@ union Measurement
 
 Measurement measurement = default;
 bool isReading = measurement is Measurement.Reading(0, null); // true
+
+
 
 // The same concept for type unions. Possible syntax:
 union IntOrString(int = default, string);
@@ -446,7 +494,7 @@ Opinion:
 - Every declared case is a record data value. The enclosing union should preserve that behavior.
   - Comparing union values should not require unwrapping cases or writing equality boilerplate.
 
-- Most languages make it trivial for unions to be value-like.
+- Most languages have value-like unions, or make it trivial for them to be value-like.
 
 
 
@@ -472,51 +520,9 @@ Opinion:
 
 
 
-## What does `object` see? The union wrapper. No change from type unions.
+## Future: who chooses storage? Authors and generators
 
-```csharp
-Option<int> option = .Some(42);
-bool typedMatch = option is Option<int>.Some; // true
-
-object boxed = option;
-bool objectMatch = boxed is Option<int>.Some; // false
-```
-
-- The enclosing union remains a struct wrapper.
-
-- Case records convert into it; they do not inherit from it.
-
-- Object-based libraries see the wrapper.
-  - `OfType<Case>` does not automatically extract cases.
-  - Runtime inspection can use the existing `IUnion` contract.
-
-- This is a tradeoff of building on the union model.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## Who chooses storage? Authors and generators
+- Default object-backed storage is sufficient for v1.
 
 - Under existing rules, `union` declarations fix the storage implementation.
 
@@ -622,7 +628,7 @@ private readonly Add? _add;
 
 - Different workloads can choose different strategies.
 
-- Future runtime capabilities can enable new strategies without fixing the language to one layout.
+- Future: runtime capabilities can enable new strategies without fixing the language to one layout.
 
 
 
