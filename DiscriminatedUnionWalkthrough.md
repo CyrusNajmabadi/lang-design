@@ -1,9 +1,11 @@
 # Discriminated union walkthrough
 
 - Proposal: [Discriminated unions][du].
+
 - Examples assume the following proposals compose with case construction:
   - [Mads' target-typed generic inference][inference]: infer `T` in `Option<int> result = Parse("42")`.
   - [Joseph's target-typed static member access][static-access]: `.Some`, `.None`, and contextual case patterns.
+
 - Constructor invocation without `new` and type-as-value case access still need binding rules.
 
 ## Declare and consume
@@ -44,7 +46,9 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 ```
 
 - Declare a family of alternatives, construct values, and match their contents.
+
 - Keep the declaration and consumption brief.
+
 - Give users one first-class pattern across libraries and applications.
 
 
@@ -74,9 +78,13 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 ## Why DUs?
 
 - Model states and alternatives directly, with the data each one needs.
+
 - Avoid invalid combinations of flags and nullable fields.
+
 - Pattern matching makes behavior explicit; exhaustiveness helps catch missing cases.
+
 - An established functional pattern, increasingly common in mainstream languages.
+
 - My experience: DUs are excellent for modeling systems.
   - LLMs seem to write especially clear, cohesive code for state machines and transitions built around DUs.
   - Possible virtuous circle: familiar training examples produce good generated code, encouraging more use.
@@ -123,15 +131,20 @@ union Result(Result.Success, Result.Failure)
 ```
 
 - `union` matches the terminology: discriminated union.
+
 - Type unions provide the foundation for the broader DU story.
   - One model to learn, teach, extend, and support in tooling.
   - Improvements to unions can benefit both forms.
+
 - `case` declares the record and includes it in the union.
+
 - Reuse conversions, matching, members, interfaces, and runtime inspection.
+
 - Keep the syntax regular.
   - Short header, closed by default.
   - Cases and ordinary members can be interspersed.
   - No special separator between the case list and members.
+
 - An [enum-based alternative][enums] was also explored.
   - This walkthrough follows unions for consistency and reuse.
 
@@ -183,8 +196,11 @@ Result.Success updated = success with { Value = "Updated" };
 ```
 
 - A public nested record, with a primary constructor.
+
 - Properties, deconstruction, and `with` follow record rules.
+
 - The record model gives each case familiar data behavior.
+
 - Future bodies and interfaces can extend the same model.
 
 
@@ -228,10 +244,14 @@ Option<int> option = .Some(42);
 
 - Keep and pass a complete case as a typed value.
   - No need to unpack and forward every field.
+
 - The baseline places case records inside the union.
+
 - Question: nested types or sibling types in the containing scope?
+
 - Case placement and concise name lookup are separate choices.
   - Qualification, imports, and leading-dot access.
+
 - Cases scoped under the containing union or enum:
   - Swift
   - Rust
@@ -278,16 +298,22 @@ int value = option switch
 ```
 
 - Construct with `.Some(value)`; match with `.Some(var value)`.
+
 - `.Some(value)` names a type and invokes its constructor without `new`.
+
 - `.None` names a type but produces a particular instance.
+
 - Resolve the scope of each mechanism independently.
   - Cases only.
   - Opt-in for other types.
   - General behavior for all types.
+
 - Invocable types and type-as-value binding are possible mechanisms.
+
 - Questions:
   - Make `new` unnecessary, or prohibit it for case types?
   - Which shortened forms are essential for v1?
+
 - The opening sample's inference and leading-dot syntax build on the linked proposals.
   - Further forms such as `Option.Some(42)` need additional design.
 
@@ -337,11 +363,15 @@ bool isZero = measurement is Measurement.Reading(0, null); // true
 ```
 
 - `= default` gives zero-initialized union values a designated case.
+
 - A designated case can carry default-valued payloads.
+
 - Designating a default is optional.
   - Without one, retain the existing no-case state.
   - Default payloads receive nullable analysis.
+
 - A null payload still belongs to its case: `Some(null)` is distinct from no case.
+
 - Changing the designated default changes behavior.
 
 The same concept could extend to type unions. Possible syntax:
@@ -392,9 +422,13 @@ int count = values.Count; // 1
 ```
 
 - We expect users to treat the enclosing union as a data value.
+
 - Equality requires the same case and equal contents under that record's rules.
+
 - Supply `IEquatable<Option<T>>`, equality methods, hashing, and equality operators.
+
 - Follow records: `==` delegates to `Equals`.
+
 - Combining records should preserve their comparison convenience.
   - No manual unwrapping or repeated equality boilerplate.
 
@@ -433,10 +467,13 @@ bool objectMatch = boxed is Option<int>.Some; // false
 ```
 
 - The enclosing union remains a struct wrapper.
+
 - Case records convert into it; they do not inherit from it.
+
 - Object-based libraries see the wrapper.
   - `OfType<Case>` does not automatically extract cases.
   - Runtime inspection can use the existing `IUnion` contract.
+
 - This is a tradeoff of building on the union model.
 
 
@@ -482,10 +519,13 @@ string Describe(OperationState state) => state switch
 ```
 
 - Closed by default: callers can cover the declared cases.
+
 - Adding a case affects exhaustive consumers.
+
 - Question: an explicit open form for libraries that will gain cases?
   - Require a fallback in consumers.
   - Preserve that contract across assembly boundaries.
+
 - Mixing existing types with declared cases is another possible extension.
   - Would need to address overlapping alternatives.
 
@@ -528,7 +568,9 @@ union Result
 ```
 
 - Supply a record body as well as its name and primary constructor.
+
 - Additional interfaces and record customization could follow.
+
 - The model leaves room for this; it need not ship in v1.
 
 
@@ -567,14 +609,19 @@ public readonly partial union Expr
 ```
 
 - `case` declares a sealed `record`.
+
 - `case struct` declares a `record struct`.
+
 - Small struct cases can coexist with larger or recursive class cases.
   - Class cases retain references rather than inlining their fields.
+
 - Record kind and storage selection are independent.
   - Default union storage boxes struct cases.
+
 - Other declaration strategies remain possible.
   - Uniform `union struct` for all-struct cases.
   - Complete cases through matching partial declarations.
+
 - Fine-grained selection need not ship in v1.
 
 
@@ -622,8 +669,11 @@ public partial union Expr
 ```
 
 - A possible future direction for `case X`.
+
 - Match a partial type declaration, including in another file.
+
 - That declaration supplies the kind and body.
+
 - Question: which type kinds can complete a case?
 
 
@@ -672,10 +722,13 @@ public readonly partial union Expr
 ```
 
 - Under existing rules, `union` declarations fix the storage implementation.
+
 - Proposed hook: supplying `Value` makes the compiler defer storage and related implementation members to the author.
   - Any user can provide the implementation.
   - Source generators automate the same capability.
+
 - Preserve the declared cases and required union API.
+
 - The existing custom-union pattern already supports varied representations.
   - This hook extends that flexibility to `union` declarations.
 
@@ -729,13 +782,17 @@ public readonly partial union Expr
 ```
 
 - Users choose tradeoffs around allocations, size, copying, and runtime requirements.
+
 - The illustrated compact strategy shares storage and avoids boxing struct cases on typed paths.
   - Packing and extraction rearrange payloads.
+
 - Keep construction, matching, and equality on typed access paths.
   - Reading object-valued `Value` boxes struct cases.
+
 - Language defines the semantics and implementation contract.
   - Generators choose storage policy.
   - The same mechanism can serve ordinary type unions.
+
 - Attribute syntax and strategy names are illustrative.
   - No commitment to ship every explored layout.
 
@@ -785,9 +842,12 @@ private readonly Add? _add;
 ```
 
 - Copy complete case values directly, without rearranging payloads.
+
 - Simpler construction and extraction.
+
 - Every value reserves space for every case.
   - More cases or larger payloads increase size and copying costs.
+
 - Different workloads can choose different strategies.
 
 
@@ -819,15 +879,18 @@ private readonly Add? _add;
 - Core experience:
   - Concise case declarations and pleasant construction and matching.
   - Meaningful defaults and value equality.
+
 - Required design work:
   - Constructor invocation and type-as-value binding.
   - Metadata and cross-assembly behavior.
   - Composition with target typing and inference.
+
 - Focused decisions:
   - Case placement and name lookup.
   - Readonlyness.
   - Direct construction of the enclosing union.
   - Open case sets for library evolution.
+
 - Extensions can be staged independently:
   - Case bodies and interfaces.
   - Record-kind selection and partial case declarations.
