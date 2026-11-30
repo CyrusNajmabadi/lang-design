@@ -23,11 +23,6 @@ public union Option<T>
 ```
 
 ```csharp
-static Option<T> Parse<T>(string text) where T : IParsable<T>
-    => T.TryParse(text, provider: null, out var value)
-        ? .Some(value)
-        : .None;
-
 Option<int> result = Parse("42");
 
 string message = result switch
@@ -37,6 +32,15 @@ string message = result switch
 };
 
 int valueOrZero = result.GetValueOrDefault(0);
+```
+
+---
+
+```csharp
+static Option<T> Parse<T>(string text) where T : IParsable<T>
+    => T.TryParse(text, provider: null, out var value)
+        ? .Some(value)
+        : .None;
 ```
 
 - Declare a family of alternatives, construct values, and match their contents.
