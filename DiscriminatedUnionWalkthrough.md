@@ -232,19 +232,29 @@ Result.Success updated = success with { Value = "Updated" };
 ## Case types and name lookup
 
 ```csharp
-Option<int>.Some some = Option<int>.Some(42);
-Option<int> option = some;
+union Payment
+{
+    case CreditCard(decimal Amount, string CardToken);
+    case BankTransfer(decimal Amount, string Reference);
+    case Cash(decimal Amount, decimal Tendered);
+}
 
-static int ReadSome(Option<int>.Some some) => some.Value;
+Payment payment = .CreditCard(42m, "saved-card");
 
-int value = ReadSome(some);
-```
+string receipt = payment switch
+{
+    Payment.CreditCard cc => HandleCreditCard(cc),
+    Payment.BankTransfer transfer => HandleBankTransfer(transfer),
+    Payment.Cash cash => HandleCash(cash)
+};
 
-```csharp
-Option<int> option = .Some(42);
+static string HandleCreditCard(Payment.CreditCard cc) => $"Charge {cc.Amount} to {cc.CardToken}";
+static string HandleBankTransfer(Payment.BankTransfer transfer) => $"Transfer {transfer.Amount}, reference {transfer.Reference}";
+static string HandleCash(Payment.Cash cash) => $"Change: {cash.Tendered - cash.Amount}";
 ```
 
 - Keep and pass a complete case as a typed value.
+  - Each handler accepts only its payment case.
   - No need to unpack and forward every field.
 
 - The baseline places case records inside the union.
