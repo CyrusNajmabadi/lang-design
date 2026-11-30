@@ -197,9 +197,11 @@ Result.Success updated = success with { Value = "Updated" };
 
 - A public nested record, with a primary constructor.
 
-- Properties, deconstruction, and `with` follow record rules.
+- Properties and deconstruction follow record rules.
 
-- The record model gives each case familiar data behavior.
+- The record model gives each case familiar data/value behavior.
+  - Compare by contents, use as keys, and create updated values with `with`.
+  - Keep each case's data and behavior together with little boilerplate.
 
 - Future bodies and interfaces can extend the same model.
 
