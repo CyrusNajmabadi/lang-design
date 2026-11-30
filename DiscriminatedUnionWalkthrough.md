@@ -1,13 +1,5 @@
 # Discriminated union walkthrough
 
-- Proposal: [Discriminated unions][du].
-
-- Examples assume the following proposals compose with case construction:
-  - [Mads' target-typed generic inference][inference]: infer `T` in `Option<int> result = Parse("42")`.
-  - [Joseph's target-typed static member access][static-access]: `.Some`, `.None`, and contextual case patterns.
-
-- Constructor invocation without `new` and type-as-value case access still need binding rules.
-
 ## What does it look like? Declare and consume
 
 ```csharp
@@ -131,7 +123,7 @@ union Result(Result.Success, Result.Failure)
 }
 ```
 
-- Type unions provide the foundation for the broader DU story.
+- Type unions provide the foundation for the broader [DU proposal][du].
   - One model to learn, teach, extend, and support in tooling.
   - Improvements to unions can benefit both forms.
 
@@ -372,7 +364,7 @@ int value = option switch
   - Make `new` unnecessary, or prohibit it for case types?
   - Which shortened forms are essential for v1?
 
-- The opening sample's inference and leading-dot syntax build on the linked proposals.
+- The samples assume [Mads' target-typed generic inference][inference] and [Joseph's target-typed static member access][static-access].
   - `Option.Some(42)` with no type arguments on `Option` needs additional design.
 
 
