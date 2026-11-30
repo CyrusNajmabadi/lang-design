@@ -435,13 +435,13 @@ bool isZero = scalar is 0; // true
 
 - `= default` gives them a designated case.
 
-- A default case can have payloads: `default(Measurement)` represents `Reading(0, null)`.
+- Case data can be default-initialized: `default(Measurement)` represents `Reading(0, null)`.
 
 - Designating a default is optional.
   - Without one, retain the existing no-case state.
-  - Default payloads receive nullable analysis.
+  - Default case data receives nullable analysis.
 
-- A null payload still belongs to its case: `Some(null)` is distinct from no case.
+- Null case data still belongs to its case: `Some(null)` is distinct from no case.
 
 - The designated default is part of the type's contract. Changing it changes consumer behavior.
 
@@ -587,7 +587,7 @@ public readonly partial union Expr
 - Users choose tradeoffs around allocations, size, copying, and runtime requirements.
 
 - The illustrated compact strategy shares storage and avoids boxing struct cases on typed paths.
-  - Packing and extraction rearrange payloads.
+  - Packing and extraction rearrange case data.
 
 - Keep construction, matching, and equality on typed access paths.
   - Reading object-valued `Value` boxes struct cases.
@@ -619,12 +619,12 @@ private readonly Name _name;
 private readonly Add? _add;
 ```
 
-- Copy complete case values directly, without rearranging payloads.
+- Copy complete case values directly, without rearranging case data.
 
 - Simpler construction and extraction.
 
 - Every value reserves space for every case.
-  - More cases or larger payloads increase size and copying costs.
+  - More cases or more case data increase size and copying costs.
 
 - Different workloads can choose different strategies.
 
