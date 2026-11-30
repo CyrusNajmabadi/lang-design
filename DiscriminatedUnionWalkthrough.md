@@ -8,7 +8,7 @@
 
 - Constructor invocation without `new` and type-as-value case access still need binding rules.
 
-## Declare and consume
+## What does it look like? Declare and consume
 
 ```csharp
 public union Option<T>
@@ -111,7 +111,7 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 
 
 
-## Built on type unions
+## How do we get there? Build on type unions
 
 ```csharp
 union Result
@@ -128,8 +128,6 @@ union Result(Result.Success, Result.Failure)
 }
 ```
 
-- `union` matches the terminology: discriminated union.
-
 - Type unions provide the foundation for the broader DU story.
   - One model to learn, teach, extend, and support in tooling.
   - Improvements to unions can benefit both forms.
@@ -143,7 +141,8 @@ union Result(Result.Success, Result.Failure)
     - Future: open unions could apply to both type unions and case unions.
   - Cases share a declaration body with ordinary members.
     - Question: arbitrary ordering, or require cases to be grouped?
-  - No special separator between cases and members.
+
+- Pro: `union` matches the terminology: discriminated union. :D
 
 - An [enum-based alternative][enums] was also explored.
   - This walkthrough follows unions for consistency and reuse.
@@ -172,7 +171,7 @@ union Result(Result.Success, Result.Failure)
 
 
 
-## A case is a record
+## What is a case? A record
 
 ```csharp
 union Result
@@ -185,15 +184,18 @@ union Result
 public sealed record Success(string Value);
 
 Result.Success success = Result.Success("Complete");
-string message = success switch
+Result result = success;
+
+string message = result switch
 {
-    Result.Success(var value) => value
+    Result.Success(var value) => value,
+    Result.Failure(var code) => $"Failed with code '{code}'"
 };
 
 Result.Success updated = success with { Value = "Updated" };
 ```
 
-- A public nested record, with a primary constructor.
+- `case` is just shorthand for a public nested record (with a primary constructor).
 
 - Properties and deconstruction follow record rules.
 
@@ -228,7 +230,7 @@ Result.Success updated = success with { Value = "Updated" };
 
 
 
-## Case types and name lookup
+## Why give cases types? Pass them to handlers
 
 ```csharp
 union Payment
@@ -247,9 +249,9 @@ string receipt = payment switch
     Payment.Cash cash => HandleCash(cash)
 };
 
-static string HandleCreditCard(Payment.CreditCard cc) { ... }
-static string HandleBankTransfer(Payment.BankTransfer transfer) { ... }
-static string HandleCash(Payment.Cash cash) { ... }
+string HandleCreditCard(Payment.CreditCard cc) { ... }
+string HandleBankTransfer(Payment.BankTransfer transfer) { ... }
+string HandleCash(Payment.Cash cash) { ... }
 ```
 
 - The baseline places case records inside the union.
@@ -287,7 +289,7 @@ static string HandleCash(Payment.Cash cash) { ... }
 
 
 
-## Construction and matching
+## How do we construct and match? Use case names
 
 ```csharp
 Option<int>.Some some = Option<int>.Some(42);
@@ -346,7 +348,7 @@ int value = option switch
 
 
 
-## Meaningful defaults
+## What does `default` mean? Choose a case
 
 ```csharp
 Option<int> option = default;
@@ -408,7 +410,7 @@ bool isZero = scalar is 0; // true
 
 
 
-## Value equality and hashing
+## How do values compare? Same case, equal contents
 
 ```csharp
 Option<int> first = .Some(42);
@@ -457,7 +459,7 @@ int count = values.Count; // 1
 
 
 
-## The wrapper boundary
+## What does `object` see? The union wrapper
 
 ```csharp
 Option<int> option = .Some(42);
@@ -501,7 +503,7 @@ bool objectMatch = boxed is Option<int>.Some; // false
 
 
 
-## Storage and layout
+## Who chooses storage? Authors and generators
 
 - Under existing rules, `union` declarations fix the storage implementation.
 
@@ -563,7 +565,7 @@ public readonly partial union Expr
 
 
 
-### Generated compact storage
+### How can fields be shared? A compact layout
 
 ```csharp
 [UnionLayout(Layout = .Compact)]
@@ -625,7 +627,7 @@ public readonly partial union Expr
 
 
 
-### Generated separate fields
+### How can access stay simple? Separate case fields
 
 ```csharp
 [UnionLayout(Layout = .SeparateFields)]
@@ -679,7 +681,7 @@ private readonly Add? _add;
 
 
 
-## Future: open unions
+## Future: can a union gain cases? An open case set
 
 ```csharp
 // Possible syntax:
@@ -732,7 +734,7 @@ public open union Content(string, byte[]);
 
 
 
-## Future: customize the case record
+## Future: can cases have bodies? Customize the record
 
 ```csharp
 union Component
@@ -781,7 +783,7 @@ union Component
 
 
 
-## Future: choose case kinds
+## Future: class or struct cases? Choose the record kind
 
 ```csharp
 public readonly partial union Expr
@@ -830,7 +832,7 @@ public readonly partial union Expr
 
 
 
-## Future alternative: complete cases in another file
+## Future: can cases live in other files? Match partial declarations
 
 ```csharp
 // Expr.cs
@@ -878,7 +880,7 @@ public partial union Expr
 
 
 
-## Agree on the initial feature
+## What should ship first? The core DU experience
 
 - Core experience:
   - Concise declarations, typed cases, and pleasant construction and matching.
