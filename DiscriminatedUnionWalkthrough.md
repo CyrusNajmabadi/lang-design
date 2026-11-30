@@ -22,9 +22,7 @@ public union Option<T>
         .None => fallback
     };
 }
-```
 
-```csharp
 Option<int> result = Parse("42");
 
 string message = result switch
@@ -34,11 +32,9 @@ string message = result switch
 };
 
 int valueOrZero = result.GetValueOrDefault(0);
-```
 
----
+// later...
 
-```csharp
 static Option<T> Parse<T>(string text) where T : IParsable<T>
     => T.TryParse(text, provider: null, out var value)
         ? .Some(value)
@@ -78,6 +74,8 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 ## Why DUs?
 
 - Model states and alternatives directly, with the data each one needs.
+
+- Each value represents exactly one declared case, without type-union overlap such as `string`/`object`.
 
 - Avoid invalid combinations of flags and nullable fields.
 
@@ -136,14 +134,16 @@ union Result(Result.Success, Result.Failure)
   - One model to learn, teach, extend, and support in tooling.
   - Improvements to unions can benefit both forms.
 
-- `case` declares the record and includes it in the union.
+- `case` declares the record and includes it in the union. More on this in the next section.
 
 - Reuse conversions, matching, members, interfaces, and runtime inspection.
 
 - Keep the syntax regular.
   - Short header, closed by default.
-  - Cases and ordinary members can be interspersed.
-  - No special separator between the case list and members.
+    - Future: open unions could apply to both type unions and case unions.
+  - Cases share a declaration body with ordinary members.
+    - Question: arbitrary ordering, or require cases to be grouped?
+  - No special separator between cases and members.
 
 - An [enum-based alternative][enums] was also explored.
   - This walkthrough follows unions for consistency and reuse.
@@ -180,18 +180,16 @@ union Result
     case Success(string Value);
     case Failure(int Code);
 }
-```
 
-`Success` is a nested declaration inside `Result`:
-
-```csharp
+// Success is a nested declaration inside Result:
 public sealed record Success(string Value);
-```
 
-```csharp
 Result.Success success = Result.Success("Complete");
-string message = success.Value;
-success.Deconstruct(out var value);
+string message = success switch
+{
+    Result.Success(var value) => value
+};
+
 Result.Success updated = success with { Value = "Updated" };
 ```
 
@@ -204,6 +202,7 @@ Result.Success updated = success with { Value = "Updated" };
   - Keep each case's data and behavior together with little boilerplate.
 
 - Future bodies and interfaces can extend the same model.
+  - Nominal records with declared properties, as well as positional records.
 
 
 
@@ -248,27 +247,21 @@ string receipt = payment switch
     Payment.Cash cash => HandleCash(cash)
 };
 
-static string HandleCreditCard(Payment.CreditCard cc) => $"Charge {cc.Amount} to {cc.CardToken}";
-static string HandleBankTransfer(Payment.BankTransfer transfer) => $"Transfer {transfer.Amount}, reference {transfer.Reference}";
-static string HandleCash(Payment.Cash cash) => $"Change: {cash.Tendered - cash.Amount}";
+static string HandleCreditCard(Payment.CreditCard cc) { ... }
+static string HandleBankTransfer(Payment.BankTransfer transfer) { ... }
+static string HandleCash(Payment.Cash cash) { ... }
 ```
-
-- Keep and pass a complete case as a typed value.
-  - Each handler accepts only its payment case.
-  - No need to unpack and forward every field.
 
 - The baseline places case records inside the union.
 
 - Question: nested types or sibling types in the containing scope?
+  - Nesting affects generic identity: `Option<int>.None` and `Option<string>.None` are different types.
+  - Could a shared `None` work across type arguments or different unions?
+  - Keeping case types distinct can help prevent accidental mixing.
 
-- Case placement and concise name lookup are separate choices.
-  - Qualification, imports, and leading-dot access.
+- Cases scoped under the containing union or enum: Swift, Rust, Scala, Zig.
 
-- Cases scoped under the containing union or enum:
-  - Swift
-  - Rust
-  - Scala
-  - Zig
+- Swift uses leading-dot case syntax extensively.
 
 
 
@@ -310,9 +303,9 @@ int value = option switch
 ```
 
 - Construct with `.Some(value)`; match with `.Some(var value)`.
+  - Builds on target-typed static member access.
 
 - `.Some(value)` names a type and invokes its constructor without `new`.
-
 - `.None` names a type but produces a particular instance.
 
 - Resolve the scope of each mechanism independently.
@@ -327,7 +320,7 @@ int value = option switch
   - Which shortened forms are essential for v1?
 
 - The opening sample's inference and leading-dot syntax build on the linked proposals.
-  - Further forms such as `Option.Some(42)` need additional design.
+  - `Option.Some(42)` with no type arguments on `Option` needs additional design.
 
 
 
@@ -361,9 +354,8 @@ Option<int>[] options = new Option<int>[10];
 
 bool isNone = option is Option<int>.None; // true
 bool firstIsNone = options[0] is Option<int>.None; // true
-```
 
-```csharp
+// A case with default-valued payloads:
 union Measurement
 {
     case Missing;
@@ -371,7 +363,13 @@ union Measurement
 }
 
 Measurement measurement = default;
-bool isZero = measurement is Measurement.Reading(0, null); // true
+bool isReading = measurement is Measurement.Reading(0, null); // true
+
+// The same concept for type unions. Possible syntax:
+union IntOrString(int = default, string);
+
+IntOrString scalar = default;
+bool isZero = scalar is 0; // true
 ```
 
 - `= default` gives zero-initialized union values a designated case.
@@ -385,15 +383,6 @@ bool isZero = measurement is Measurement.Reading(0, null); // true
 - A null payload still belongs to its case: `Some(null)` is distinct from no case.
 
 - Changing the designated default changes behavior.
-
-The same concept could extend to type unions. Possible syntax:
-
-```csharp
-union IntOrString(int = default, string);
-
-IntOrString value = default;
-bool isZero = value is 0; // true
-```
 
 
 
@@ -433,16 +422,16 @@ var values = new HashSet<Option<int>> { first, same };
 int count = values.Count; // 1
 ```
 
-- We expect users to treat the enclosing union as a data value.
+- Every declared case is a record data value; the enclosing union should preserve that behavior.
+  - Comparing union values should not require unwrapping cases or writing equality boilerplate.
 
 - Equality requires the same case and equal contents under that record's rules.
 
-- Supply `IEquatable<Option<T>>`, equality methods, hashing, and equality operators.
+- Lift records' equality and hashing members to the union, including `IEquatable<Option<T>>`.
 
 - Follow records: `==` delegates to `Equals`.
 
-- Combining records should preserve their comparison convenience.
-  - No manual unwrapping or repeated equality boilerplate.
+- Most languages make it trivial for unions to be value-like, automatically or through simple opt-in.
 
 
 
@@ -512,34 +501,212 @@ bool objectMatch = boxed is Option<int>.Some; // false
 
 
 
-## Evolving a public union
+## Storage and layout
+
+- Under existing rules, `union` declarations fix the storage implementation.
+
+- Proposed hook: supplying `Value` makes the compiler defer storage and related implementation members to the author.
+  - Any user can provide the implementation.
 
 ```csharp
-public union OperationState
+public readonly partial union Expr
+{
+    case struct Number(int Value);
+    case struct Name(string Identifier);
+    case Add(Expr Left, Expr Right);
+
+    private readonly byte _case;
+    private readonly int _number;
+    private readonly object? _reference;
+
+    public object? Value => _case switch
+    {
+        0 => null,
+        1 => Expr.Number(_number),
+        2 => Expr.Name((string)_reference!),
+        3 => (Add?)_reference
+    };
+
+    // The author also supplies constructors, typed access, and equality.
+}
+```
+
+- Preserve the declared cases and required union API.
+
+- The existing custom-union pattern already supports varied representations.
+  - This hook extends that flexibility to `union` declarations.
+
+- Source generators automate the same extension point.
+  - Our [exploration][layouts] shows how generators can cover the union working group's varied layout strategies.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### Generated compact storage
+
+```csharp
+[UnionLayout(Layout = .Compact)]
+public readonly partial union Expr
+{
+    case struct Number(int Value);
+    case struct Name(string Identifier);
+    case Add(Expr Left, Expr Right);
+}
+
+// The generator contributes storage like this:
+
+public readonly partial union Expr
+{
+    private readonly byte _case;
+    private readonly int _number;
+    private readonly object? _reference; // Name.Identifier or the Add reference
+
+    // Value, constructors, typed access, and equality use these fields.
+}
+```
+
+- Users choose tradeoffs around allocations, size, copying, and runtime requirements.
+
+- The illustrated compact strategy shares storage and avoids boxing struct cases on typed paths.
+  - Packing and extraction rearrange payloads.
+
+- Keep construction, matching, and equality on typed access paths.
+  - Reading object-valued `Value` boxes struct cases.
+
+- Language defines the semantics and implementation contract.
+  - Generators choose storage policy.
+  - The same mechanism can serve ordinary type unions.
+
+- Attribute syntax and strategy names are illustrative.
+  - No commitment to ship every explored layout.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+### Generated separate fields
+
+```csharp
+[UnionLayout(Layout = .SeparateFields)]
+public readonly partial union Expr
+{
+    case struct Number(int Value);
+    case struct Name(string Identifier);
+    case Add(Expr Left, Expr Right);
+}
+
+// The generator could instead use:
+
+private readonly byte _case;
+private readonly Number _number;
+private readonly Name _name;
+private readonly Add? _add;
+```
+
+- Copy complete case values directly, without rearranging payloads.
+
+- Simpler construction and extraction.
+
+- Every value reserves space for every case.
+  - More cases or larger payloads increase size and copying costs.
+
+- Different workloads can choose different strategies.
+
+- Future runtime capabilities can enable new strategies without fixing the language to one layout.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## Future: open unions
+
+```csharp
+// Possible syntax:
+public open union OperationState
 {
     case Pending = default;
     case Completed(int Value);
 }
-```
 
-```csharp
 string Describe(OperationState state) => state switch
 {
     .Pending => "Pending",
-    .Completed(var value) => $"Completed: {value}"
+    .Completed(var value) => $"Completed: {value}",
+    _ => "A state added by a newer version"
 };
+
+// The same capability for type unions:
+public open union Content(string, byte[]);
 ```
 
-- Closed by default: callers can cover the declared cases.
+- An open case set lets later library versions add alternatives.
 
-- Adding a case affects exhaustive consumers.
+- Consumers provide a fallback for cases they do not know.
 
-- Question: an explicit open form for libraries that will gain cases?
-  - Require a fallback in consumers.
-  - Preserve that contract across assembly boundaries.
+- The capability applies to both type unions and case unions.
 
-- Mixing existing types with declared cases is another possible extension.
-  - Would need to address overlapping alternatives.
+- The open/closed contract travels across assembly references.
 
 
 
@@ -568,22 +735,27 @@ string Describe(OperationState state) => state switch
 ## Future: customize the case record
 
 ```csharp
-union Result
+union Component
 {
-    case Success(string Value)
+    case Text(string Content);
+    case Button(string Label, Action OnClick)
     {
-        public int Length => Value.Length;
+        public void Click() => OnClick();
     }
 
-    case Failure(int Code);
+    case Container
+    {
+        public required IReadOnlyList<Component> Children { get; init; }
+        public int Spacing { get; init; } = 8;
+    }
 }
 ```
 
-- Supply a record body as well as its name and primary constructor.
+- Mix positional and nominal record cases.
 
-- Additional interfaces and record customization could follow.
+- Supply members in a record body.
 
-- The model leaves room for this; it need not ship in v1.
+- Additional interfaces and record customization can follow.
 
 
 
@@ -634,8 +806,6 @@ public readonly partial union Expr
   - Uniform `union struct` for all-struct cases.
   - Complete cases through matching partial declarations.
 
-- Fine-grained selection need not ship in v1.
-
 
 
 
@@ -669,9 +839,7 @@ public partial union Expr
     case Number;
     case Add;
 }
-```
 
-```csharp
 // Expr.Cases.cs
 public partial union Expr
 {
@@ -679,8 +847,6 @@ public partial union Expr
     public sealed partial record Add(Expr Left, Expr Right);
 }
 ```
-
-- A possible future direction for `case X`.
 
 - Match a partial type declaration, including in another file.
 
@@ -712,202 +878,21 @@ public partial union Expr
 
 
 
-## Proposed extension: let authors own storage
-
-```csharp
-public readonly partial union Expr
-{
-    private readonly byte _case;
-    private readonly int _number;
-    private readonly object? _reference;
-
-    public object? Value => _case switch
-    {
-        0 => null,
-        1 => Expr.Number(_number),
-        2 => Expr.Name((string)_reference!),
-        3 => (Add?)_reference
-    };
-
-    // The author also supplies constructors, typed access, and equality.
-}
-```
-
-- Under existing rules, `union` declarations fix the storage implementation.
-
-- Proposed hook: supplying `Value` makes the compiler defer storage and related implementation members to the author.
-  - Any user can provide the implementation.
-  - Source generators automate the same capability.
-
-- Preserve the declared cases and required union API.
-
-- The existing custom-union pattern already supports varied representations.
-  - This hook extends that flexibility to `union` declarations.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## Optional: select generated storage
-
-```csharp
-[UnionLayout(Layout = .Compact)]
-public readonly partial union Expr
-{
-    case struct Number(int Value);
-    case struct Name(string Identifier);
-    case Add(Expr Left, Expr Right);
-}
-```
-
-The generator contributes storage like this:
-
-```csharp
-public readonly partial union Expr
-{
-    private readonly byte _case;
-    private readonly int _number;
-    private readonly object? _reference; // Name.Identifier or the Add reference
-
-    // Value, constructors, typed access, and equality use these fields.
-}
-```
-
-- Users choose tradeoffs around allocations, size, copying, and runtime requirements.
-
-- The illustrated compact strategy shares storage and avoids boxing struct cases on typed paths.
-  - Packing and extraction rearrange payloads.
-
-- Keep construction, matching, and equality on typed access paths.
-  - Reading object-valued `Value` boxes struct cases.
-
-- Language defines the semantics and implementation contract.
-  - Generators choose storage policy.
-  - The same mechanism can serve ordinary type unions.
-
-- Attribute syntax and strategy names are illustrative.
-  - No commitment to ship every explored layout.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-## Optional: a different layout tradeoff
-
-```csharp
-[UnionLayout(Layout = .SeparateFields)]
-public readonly partial union Expr
-{
-    case struct Number(int Value);
-    case struct Name(string Identifier);
-    case Add(Expr Left, Expr Right);
-}
-```
-
-The generator could instead use:
-
-```csharp
-private readonly byte _case;
-private readonly Number _number;
-private readonly Name _name;
-private readonly Add? _add;
-```
-
-- Copy complete case values directly, without rearranging payloads.
-
-- Simpler construction and extraction.
-
-- Every value reserves space for every case.
-  - More cases or larger payloads increase size and copying costs.
-
-- Different workloads can choose different strategies.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ## Agree on the initial feature
 
 - Core experience:
-  - Concise case declarations and pleasant construction and matching.
+  - Concise declarations, typed cases, and pleasant construction and matching.
   - Meaningful defaults and value equality.
 
 - Required design work:
   - Constructor invocation and type-as-value binding.
-  - Metadata and cross-assembly behavior.
+  - Preserve case construction and matching when the union comes from a referenced assembly.
   - Composition with target typing and inference.
 
 - Focused decisions:
-  - Case placement and name lookup.
+  - Nested or non-nested cases, and name lookup.
   - Readonlyness.
   - Direct construction of the enclosing union.
-  - Open case sets for library evolution.
-
-- Extensions can be staged independently:
-  - Case bodies and interfaces.
-  - Record-kind selection and partial case declarations.
-  - Custom storage and source-generated layout strategies.
-  - Ref-like payloads and advanced dispatch optimizations.
 
 
 
@@ -937,3 +922,4 @@ private readonly Add? _add;
 [inference]: https://github.com/dotnet/csharplang/blob/madstorgersen-target-typing-proposal/proposals/target-typed-generic-type-inference.md
 [static-access]: https://github.com/dotnet/csharplang/blob/main/proposals/target-typed-static-member-access.md
 [enums]: https://github.com/dotnet/csharplang/blob/main/proposals/discriminated-unions/data-carrying-enums.md
+[layouts]: https://github.com/dotnet/csharplang/blob/main/proposals/discriminated-unions/union-case-types-and-layout.md
