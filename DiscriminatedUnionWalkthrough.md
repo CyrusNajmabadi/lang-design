@@ -16,6 +16,7 @@ public union Option<T>
     case None = default;
     case Some(T Value);
 
+    // Normal method. Nothing DU specific here.
     public T GetValueOrDefault(T fallback) => this switch
     {
         .Some(var value) => value,
@@ -79,6 +80,8 @@ static Option<T> Parse<T>(string text) where T : IParsable<T>
 
 - Avoid invalid combinations of flags and nullable fields.
 
+- To me, a good balance of brief state declarations, simple matching, and clear handling of every state.
+
 - Pattern matching makes behavior explicit; exhaustiveness helps catch missing cases.
 
 - An established functional pattern, increasingly common in mainstream languages.
@@ -140,7 +143,7 @@ union Result(Result.Success, Result.Failure)
   - Short header, closed by default.
     - Future: open unions could apply to both type unions and case unions.
   - Cases share a declaration body with ordinary members.
-    - Question: arbitrary ordering, or require cases to be grouped?
+    - Question: allow cases intermixed with members, or require cases to be grouped?
 
 - Pro: `union` matches the terminology: discriminated union. :D
 
@@ -180,9 +183,11 @@ union Result
     case Failure(int Code);
 }
 
-// Success is a nested declaration inside Result:
+// Success is a nested declaration inside Result.
+// Equivalent to:
 public sealed record Success(string Value);
 
+// All normal record behavior just falls out:
 Result.Success success = Result.Success("Complete");
 Result result = success;
 
@@ -202,6 +207,7 @@ Result.Success updated = success with { Value = "Updated" };
 - The record model gives each case familiar data/value behavior.
   - Compare by contents, use as keys, and create updated values with `with`.
   - Keep each case's data and behavior together with little boilerplate.
+  - Later: should the enclosing union have the same data/value behavior?
 
 - Future bodies and interfaces can extend the same model.
   - Nominal records with declared properties, as well as positional records.
@@ -230,7 +236,7 @@ Result.Success updated = success with { Value = "Updated" };
 
 
 
-## Why give cases types? Pass them to handlers
+## Why give cases types? Because the absence would be very painful
 
 ```csharp
 union Payment
@@ -262,8 +268,6 @@ string HandleCash(Payment.Cash cash) { ... }
   - Keeping case types distinct can help prevent accidental mixing.
 
 - Cases scoped under the containing union or enum: Swift, Rust, Scala, Zig.
-
-- Swift uses leading-dot case syntax extensively.
 
 
 
@@ -307,15 +311,18 @@ int value = option switch
 - Construct with `.Some(value)`; match with `.Some(var value)`.
   - Builds on target-typed static member access.
 
+- Swift uses leading-dot case syntax extensively.
+
 - `.Some(value)` names a type and invokes its constructor without `new`.
+  - Invocable types could apply to:
+    - Cases only.
+    - Opt-in for other types.
+    - All types.
+
 - `.None` names a type but produces a particular instance.
-
-- Resolve the scope of each mechanism independently.
-  - Cases only.
-  - Opt-in for other types.
-  - General behavior for all types.
-
-- Invocable types and type-as-value binding are possible mechanisms.
+  - Type-as-value binding could apply to:
+    - Cases only.
+    - Opt-in for other types.
 
 - Questions:
   - Make `new` unnecessary, or prohibit it for case types?
@@ -348,16 +355,18 @@ int value = option switch
 
 
 
-## What does `default` mean? Choose a case
+## How do we handle `default`? Give it meaning
 
 ```csharp
+void DoSomething(Option<int> option = default) { ... }
+
 Option<int> option = default;
 Option<int>[] options = new Option<int>[10];
 
 bool isNone = option is Option<int>.None; // true
 bool firstIsNone = options[0] is Option<int>.None; // true
 
-// A case with default-valued payloads:
+// The default case need not be an empty record:
 union Measurement
 {
     case Missing;
@@ -374,9 +383,11 @@ IntOrString scalar = default;
 bool isZero = scalar is 0; // true
 ```
 
-- `= default` gives zero-initialized union values a designated case.
+- Zero initialization already produces union values. Users want those values to have meaning.
 
-- A designated case can carry default-valued payloads.
+- `= default` gives them a designated case.
+
+- A default case can have payloads: `default(Measurement)` represents `Reading(0, null)`.
 
 - Designating a default is optional.
   - Without one, retain the existing no-case state.
@@ -384,7 +395,7 @@ bool isZero = scalar is 0; // true
 
 - A null payload still belongs to its case: `Some(null)` is distinct from no case.
 
-- Changing the designated default changes behavior.
+- The designated default is part of the type's contract. Changing it changes consumer behavior.
 
 
 
@@ -424,16 +435,18 @@ var values = new HashSet<Option<int>> { first, same };
 int count = values.Count; // 1
 ```
 
-- Every declared case is a record data value; the enclosing union should preserve that behavior.
-  - Comparing union values should not require unwrapping cases or writing equality boilerplate.
-
 - Equality requires the same case and equal contents under that record's rules.
 
 - Lift records' equality and hashing members to the union, including `IEquatable<Option<T>>`.
 
 - Follow records: `==` delegates to `Equals`.
 
-- Most languages make it trivial for unions to be value-like, automatically or through simple opt-in.
+Opinion:
+
+- Every declared case is a record data value. The enclosing union should preserve that behavior.
+  - Comparing union values should not require unwrapping cases or writing equality boilerplate.
+
+- Most languages make it trivial for unions to be value-like.
 
 
 
@@ -459,7 +472,7 @@ int count = values.Count; // 1
 
 
 
-## What does `object` see? The union wrapper
+## What does `object` see? The union wrapper. No change from type unions.
 
 ```csharp
 Option<int> option = .Some(42);
@@ -542,29 +555,6 @@ public readonly partial union Expr
   - Our [exploration][layouts] shows how generators can cover the union working group's varied layout strategies.
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 ### How can fields be shared? A compact layout
 
 ```csharp
@@ -602,29 +592,6 @@ public readonly partial union Expr
 
 - Attribute syntax and strategy names are illustrative.
   - No commitment to ship every explored layout.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 ### How can access stay simple? Separate case fields
@@ -740,7 +707,7 @@ public open union Content(string, byte[]);
 union Component
 {
     case Text(string Content);
-    case Button(string Label, Action OnClick)
+    case Button(string Label, Action OnClick) : IClickable
     {
         public void Click() => OnClick();
     }
